@@ -1,10 +1,10 @@
 
 def should_retry(failure):
 
-    if not failure["failure_detected"]:
+    if not failure.get("failure_detected", False):
         return False
 
-    error_message = failure["error"].lower()
+    error_message = str(failure.get("error") or "").lower()
 
     permanent_errors = [
         "division by zero",
@@ -13,7 +13,6 @@ def should_retry(failure):
     ]
 
     for error in permanent_errors:
-
         if error in error_message:
             return False
 
@@ -26,52 +25,50 @@ def should_retry(failure):
     ]
 
     for error in temporary_errors:
-
         if error in error_message:
             return True
 
     return False
 
-def execute_with_retry(operation, max_retries=2):
+
+def execute_with_retry(operation, max_retries=2, on_attempt=None):
+
+    if max_retries < 0:
+        raise ValueError("max_retries cannot be negative")
 
     attempts = 0
 
     while True:
 
+        attempts += 1
+
         try:
             result = operation()
 
-            if isinstance(result, dict) and result.get("success") is False:
-
-                failure = {
-                    "failure_detected": True,
-                    "error": result.get("error") or ""
-                }
-
-                if should_retry(failure) and attempts < max_retries:
-                    attempts += 1
-                    print(f"Retrying operation... Attempt {attempts}")
-                    continue
-
-                result["attempts"] = attempts + 1
-                return result
-
-            return result
-
         except Exception as error:
-
-            failure = {
-                "failure_detected": True,
+            result = {
+                "success": False,
                 "error": str(error)
             }
 
-            if should_retry(failure) and attempts < max_retries:
-                attempts += 1
-                print(f"Retrying operation... Attempt {attempts}")
+        if on_attempt:
+            on_attempt(attempts, result)
+
+        if isinstance(result, dict) and result.get("success") is False:
+
+            failure = {
+                "failure_detected": True,
+                "error": result.get("error")
+            }
+
+            if should_retry(failure) and attempts <= max_retries:
+                print(f"Retrying operation... Attempt {attempts + 1}")
                 continue
 
-            return {
-                "success": False,
-                "error": str(error),
-                "attempts": attempts + 1
-            }
+            result["attempts"] = attempts
+            return result
+
+        if isinstance(result, dict):
+            result["attempts"] = attempts
+
+        return result
