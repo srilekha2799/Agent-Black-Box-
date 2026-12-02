@@ -1,13 +1,14 @@
 
 import json
-from agent import create_task_record
+
+from agent import create_task_record, generate_ai_response
 
 
 def main():
 
     print("===== AGENTIC BLACK BOX =====")
 
-    user_task = input("Enter your task: ")
+    user_task = input("\nEnter your task: ")
 
     if not user_task.strip():
         print("Please enter a valid task.")
@@ -17,8 +18,18 @@ def main():
 
     print("\nTask received successfully!")
     print("\nExecution Details:")
-
     print(json.dumps(task_record, indent=4))
+
+    print("\nAI Agent is processing your task...")
+
+    try:
+        ai_response = generate_ai_response(user_task)
+
+        print("\n===== AI RESPONSE =====")
+        print(ai_response)
+
+    except Exception as error:
+        print("\nAI execution failed:", error)
 
 
 if __name__ == "__main__":
