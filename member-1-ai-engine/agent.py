@@ -2,12 +2,14 @@
 import os
 import uuid
 from datetime import datetime, timezone
-
+from monitoring.execution_context import current_execution_id
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
 from tools.calculator import calculator
+from tools.summarizer import summarizer
+from tools.tool_registry import get_available_tools
 
 load_dotenv()
 
@@ -31,20 +33,28 @@ def create_task_record(user_task):
     return task_record
 
 
-def generate_ai_response(user_task):
 
-    chat = client.chats.create(
-    model="gemini-3.5-flash-lite",
-    config=types.GenerateContentConfig(
-        tools=[calculator],
-        tool_config=types.ToolConfig(
-            function_calling_config=types.FunctionCallingConfig(
-                mode="AUTO"
+def generate_ai_response(user_task, execution_id):
+
+    token = current_execution_id.set(execution_id)
+
+    try:
+        chat = client.chats.create(
+            model="gemini-3.5-flash-lite",
+            config=types.GenerateContentConfig(
+                tools=get_available_tools(),
+                tool_config=types.ToolConfig(
+                    function_calling_config=types.FunctionCallingConfig(
+                        mode="AUTO"
+                    )
+                )
             )
         )
-    )
-)
 
-    response = chat.send_message(user_task)
+        response = chat.send_message(user_task)
 
-    return response.text
+        return response.text
+
+    finally:
+        current_execution_id.reset(token)
+

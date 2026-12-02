@@ -23,7 +23,10 @@ def main():
     print("\nAI Agent is processing your task...")
 
     try:
-        ai_response = generate_ai_response(user_task)
+        ai_response = generate_ai_response(
+            user_task,
+            task_record["execution_id"]
+        )
 
         print("\n===== AI RESPONSE =====")
         print(ai_response)
