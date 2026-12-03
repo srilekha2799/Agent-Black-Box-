@@ -1,0 +1,176 @@
+
+import { useState } from 'react';
+import {
+  Sparkles,
+  AlertTriangle,
+  CheckCircle,
+  Clock,
+  RefreshCw,
+} from 'lucide-react';
+
+import Sidebar from '../components/Sidebar';
+import Navbar from '../components/Navbar';
+
+export default function Debugging() {
+  const [analyzed, setAnalyzed] = useState(false);
+
+  const handleAnalyze = () => {
+    setAnalyzed(true);
+  };
+
+  return (
+    <div className="app-layout">
+      <Sidebar />
+
+      <main className="main-content">
+        <Navbar />
+
+        <div className="debugging-page">
+          <div className="debugging-header">
+            <div>
+              <h1>AI Debugging</h1>
+              <p>
+                Understand failures and find ways to improve
+                your AI agent.
+              </p>
+            </div>
+
+            <button
+              className="analyze-button"
+              onClick={handleAnalyze}
+            >
+              <Sparkles size={17} />
+              {analyzed ? 'Analysis Complete' : 'Analyze Trace'}
+            </button>
+          </div>
+
+          <div className="debug-trace-card">
+            <div className="debug-trace-title">
+              <div>
+                <span className="debug-label">Selected Trace</span>
+                <h2>Web Search Agent</h2>
+                <code>tr_002</code>
+              </div>
+
+              <span className="debug-failed-badge">
+                <AlertTriangle size={15} />
+                Failed
+              </span>
+            </div>
+
+            <div className="debug-trace-metrics">
+              <div>
+                <Clock size={16} />
+                <span>Duration</span>
+                <strong>5.1s</strong>
+              </div>
+
+              <div>
+                <Sparkles size={16} />
+                <span>Tokens</span>
+                <strong>2,100</strong>
+              </div>
+
+              <div>
+                <AlertTriangle size={16} />
+                <span>Error Type</span>
+                <strong>Timeout</strong>
+              </div>
+            </div>
+          </div>
+
+          <div className="debug-error-card">
+            <div className="debug-section-title">
+              <AlertTriangle size={18} />
+              <h3>Error Details</h3>
+            </div>
+
+            <p>
+              Tool execution failed: Request timed out.
+            </p>
+
+            <code>
+              Tool: Web Search
+              {'\n'}
+              Error: Request exceeded the allowed timeout.
+            </code>
+          </div>
+
+          <div className="debug-analysis-card">
+            <div className="debug-section-title">
+              <Sparkles size={19} />
+              <h3>AI Root Cause Analysis</h3>
+              <span className="demo-badge">Demo</span>
+            </div>
+
+            {!analyzed ? (
+              <div className="debug-empty-state">
+                <Sparkles size={32} />
+                <h3>Ready to investigate</h3>
+                <p>
+                  Run the demo analysis to see how an AI
+                  debugging assistant can explain this failure.
+                </p>
+              </div>
+            ) : (
+              <div className="debug-analysis-result">
+                <div className="analysis-block">
+                  <h4>
+                    <AlertTriangle size={16} />
+                    Root Cause
+                  </h4>
+
+                  <p>
+                    The Web Search tool did not return a result
+                    within the configured timeout. The agent
+                    execution stopped when the tool call failed.
+                  </p>
+                </div>
+
+                <div className="analysis-block">
+                  <h4>
+                    <CheckCircle size={16} />
+                    Suggested Fix
+                  </h4>
+
+                  <ul>
+                    <li>
+                      Increase the tool timeout if the search
+                      service regularly needs more time.
+                    </li>
+                    <li>
+                      Add retry logic for temporary network
+                      failures.
+                    </li>
+                    <li>
+                      Handle tool errors gracefully and allow
+                      the agent to continue when appropriate.
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="analysis-block">
+                  <h4>
+                    <RefreshCw size={16} />
+                    Prevention
+                  </h4>
+
+                  <p>
+                    Track tool latency, set reasonable timeout
+                    limits, and log failed tool calls with their
+                    error details.
+                  </p>
+                </div>
+
+                <p className="demo-notice">
+                  This is a sample analysis. It was not
+                  generated by Gemini.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
