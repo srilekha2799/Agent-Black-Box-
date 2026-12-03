@@ -11,10 +11,6 @@ import Analytics from './pages/Analytics';
 import Debugging from './pages/Debugging';
 import Settings from './pages/Settings';
 
-function Placeholder({ title }: { title: string }) {
-  return <div style={{ padding: 40, color: 'white' }}>{title} page coming soon.</div>;
-}
-
 function App() {
   return (
     <Routes>

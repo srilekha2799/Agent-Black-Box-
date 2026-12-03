@@ -5,7 +5,7 @@ import { Search } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
 import TraceTable from '../components/TraceTable';
-import type { Trace, TraceStatus } from '../types/trace';
+import type { Trace } from '../types/trace';
 
 const mockTraces: Trace[] = [
   {
