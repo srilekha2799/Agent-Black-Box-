@@ -1,5 +1,6 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   User,
   Folder,
@@ -7,14 +8,23 @@ import {
   Palette,
   Shield,
   Save,
+  LogOut,
+  Check,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
+import { useWorkspace } from '../context/WorkspaceContext';
+
+type Theme = 'dark' | 'light';
 
 export default function Settings() {
+  const navigate = useNavigate();
+
   const [name, setName] = useState('Agent Black Box User');
-  const [workspace, setWorkspace] = useState('My AI Project');
+  const { workspaceName, setWorkspaceName } = useWorkspace();
 
   const [emailNotifications, setEmailNotifications] =
     useState(true);
@@ -22,15 +32,79 @@ export default function Settings() {
   const [failureAlerts, setFailureAlerts] =
     useState(true);
 
-  const [darkMode, setDarkMode] = useState(true);
-
+  const [theme, setTheme] = useState<Theme>('dark');
   const [saved, setSaved] = useState(false);
 
-  const handleSave = () => {
-    setSaved(true);
+  // Load saved settings when the page opens.
+  useEffect(() => {
+    const storedSettings = localStorage.getItem(
+      'agent-black-box-settings'
+    );
 
-    // Frontend demo only.
-    // Later, send these settings to the backend API.
+    if (storedSettings) {
+      try {
+        const settings = JSON.parse(storedSettings);
+
+        setName(settings.name ?? 'Agent Black Box User');
+        setWorkspaceName(
+          settings.workspace ?? 'My AI Project'
+        );
+        setEmailNotifications(
+          settings.emailNotifications ?? true
+        );
+        setFailureAlerts(settings.failureAlerts ?? true);
+        setTheme(settings.theme ?? 'dark');
+      } catch {
+        console.error('Unable to load saved settings.');
+      }
+    }
+  }, []);
+
+  // Apply the selected theme across the application.
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('agent-black-box-theme', theme);
+  }, [theme]);
+
+  const handleSave = () => {
+    const settings = {
+      name,
+      workspace: workspaceName,
+      emailNotifications,
+      failureAlerts,
+      theme,
+    };
+
+    localStorage.setItem(
+      'agent-black-box-settings',
+      JSON.stringify(settings)
+    );
+
+    setSaved(true);
+  };
+
+  const handleLogout = () => {
+    const confirmed = window.confirm(
+      'Are you sure you want to log out?'
+    );
+
+    if (!confirmed) return;
+
+    // Demo logout: remove common frontend session values.
+    // Update these keys when your backend authentication is added.
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('token');
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('user');
+
+    sessionStorage.clear();
+
+    navigate('/login', { replace: true });
+  };
+
+  const updateSetting = (callback: () => void) => {
+    callback();
+    setSaved(false);
   };
 
   return (
@@ -45,7 +119,7 @@ export default function Settings() {
             <div>
               <h1>Settings</h1>
               <p>
-                Manage your account, workspace, and preferences.
+                Personalize your workspace and manage your preferences.
               </p>
             </div>
 
@@ -60,12 +134,12 @@ export default function Settings() {
 
           {saved && (
             <div className="settings-success">
-              Settings saved in this demo.
-              They are not yet stored on the server.
+              <Check size={17} />
+              Preferences saved successfully in this browser.
             </div>
           )}
 
-          {/* Profile Settings */}
+          {/* Profile */}
           <section className="settings-card">
             <div className="settings-section-heading">
               <User size={20} />
@@ -80,10 +154,9 @@ export default function Settings() {
               <input
                 id="user-name"
                 value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setSaved(false);
-                }}
+                onChange={(e) =>
+                  updateSetting(() => setName(e.target.value))
+                }
                 placeholder="Enter your name"
               />
             </div>
@@ -102,7 +175,7 @@ export default function Settings() {
             </div>
           </section>
 
-          {/* Workspace Settings */}
+          {/* Workspace */}
           <section className="settings-card">
             <div className="settings-section-heading">
               <Folder size={20} />
@@ -118,46 +191,61 @@ export default function Settings() {
               </label>
               <input
                 id="workspace-name"
-                value={workspace}
-                onChange={(e) => {
-                  setWorkspace(e.target.value);
-                  setSaved(false);
-                }}
+                value={workspaceName}
+                onChange={(e) =>
+  updateSetting(() => setWorkspaceName(e.target.value))
+}
+                placeholder="Enter workspace name"
               />
             </div>
           </section>
 
-          {/* Appearance Settings */}
+          {/* Appearance */}
           <section className="settings-card">
             <div className="settings-section-heading">
               <Palette size={20} />
               <div>
                 <h2>Appearance</h2>
-                <p>Customize your dashboard experience.</p>
+                <p>Choose how Agent Black Box looks.</p>
               </div>
             </div>
 
-            <div className="settings-option">
-              <div>
-                <strong>Dark Mode</strong>
-                <p>Use the dark theme for the dashboard.</p>
-              </div>
+            <div className="theme-options">
+              <button
+                type="button"
+                className={`theme-option ${theme === 'dark' ? 'active' : ''
+                  }`}
+                onClick={() =>
+                  updateSetting(() => setTheme('dark'))
+                }
+              >
+                <Moon size={22} />
+                <span>
+                  <strong>Dark Mode</strong>
+                  <small>Easy on the eyes</small>
+                </span>
+                {theme === 'dark' && <Check size={18} />}
+              </button>
 
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={darkMode}
-                  onChange={(e) => {
-                    setDarkMode(e.target.checked);
-                    setSaved(false);
-                  }}
-                />
-                <span className="settings-toggle-slider" />
-              </label>
+              <button
+                type="button"
+                className={`theme-option ${theme === 'light' ? 'active' : ''
+                  }`}
+                onClick={() =>
+                  updateSetting(() => setTheme('light'))
+                }
+              >
+                <Sun size={22} />
+                <span>
+                  <strong>Light Mode</strong>
+                  <small>Bright and clean</small>
+                </span>
+                {theme === 'light' && <Check size={18} />}
+              </button>
             </div>
           </section>
 
-          {/* Notification Settings */}
+          {/* Notifications */}
           <section className="settings-card">
             <div className="settings-section-heading">
               <Bell size={20} />
@@ -177,10 +265,11 @@ export default function Settings() {
                 <input
                   type="checkbox"
                   checked={emailNotifications}
-                  onChange={(e) => {
-                    setEmailNotifications(e.target.checked);
-                    setSaved(false);
-                  }}
+                  onChange={(e) =>
+                    updateSetting(() =>
+                      setEmailNotifications(e.target.checked)
+                    )
+                  }
                 />
                 <span className="settings-toggle-slider" />
               </label>
@@ -196,23 +285,24 @@ export default function Settings() {
                 <input
                   type="checkbox"
                   checked={failureAlerts}
-                  onChange={(e) => {
-                    setFailureAlerts(e.target.checked);
-                    setSaved(false);
-                  }}
+                  onChange={(e) =>
+                    updateSetting(() =>
+                      setFailureAlerts(e.target.checked)
+                    )
+                  }
                 />
                 <span className="settings-toggle-slider" />
               </label>
             </div>
           </section>
 
-          {/* Privacy Settings */}
+          {/* Privacy */}
           <section className="settings-card">
             <div className="settings-section-heading">
               <Shield size={20} />
               <div>
                 <h2>Data & Privacy</h2>
-                <p>Control how execution data is handled.</p>
+                <p>Understand how execution data is handled.</p>
               </div>
             </div>
 
@@ -224,6 +314,35 @@ export default function Settings() {
                 API keys, and personal data should be redacted
                 before storing trace information.
               </p>
+            </div>
+          </section>
+
+          {/* Account actions */}
+          <section className="settings-card settings-danger-card">
+            <div className="settings-section-heading">
+              <LogOut size={20} />
+              <div>
+                <h2>Account Actions</h2>
+                <p>Sign out of your current session.</p>
+              </div>
+            </div>
+
+            <div className="settings-option">
+              <div>
+                <strong>Log Out</strong>
+                <p>
+                  You will be redirected to the login page.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="settings-logout-button"
+                onClick={handleLogout}
+              >
+                <LogOut size={16} />
+                Log Out
+              </button>
             </div>
           </section>
         </div>

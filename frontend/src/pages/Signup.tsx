@@ -1,15 +1,18 @@
 
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { User, Mail, Lock, Activity } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { User, Mail, Lock, ArrowRight } from 'lucide-react';
+import AuthLayout from '../components/AuthLayout';
 
 function Signup() {
+  const navigate = useNavigate();
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSignup = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (password !== confirmPassword) {
@@ -17,31 +20,24 @@ function Signup() {
       return;
     }
 
-    // Temporary frontend demo only.
-    // Real registration will use Member 2's API.
-    alert('Signup form submitted! Backend integration is pending.');
+    alert('Signup UI is working!');
+    navigate('/dashboard');
   };
 
+
   return (
-    <div className="auth-container">
-      <div className="auth-brand">
-        <div className="brand-icon">
-          <Activity size={28} />
-        </div>
-        <span>Agent Black Box</span>
-      </div>
-
-      <div className="auth-card">
-        <div className="auth-heading">
-          <h1>Create account</h1>
-          <p>Start monitoring your AI agents today.</p>
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <label>Full name</label>
-          <div className="input-group">
+    <AuthLayout
+      mode="signup"
+      title="Create your account"
+      description="Start exploring your AI agent executions."
+    >
+      <form onSubmit={handleSignup}>
+        <div className="input-group">
+          <label htmlFor="signup-name">Full name</label>
+          <div className="auth-input-wrapper">
             <User size={18} />
             <input
+              id="signup-name"
               type="text"
               placeholder="Your name"
               value={name}
@@ -49,11 +45,14 @@ function Signup() {
               required
             />
           </div>
+        </div>
 
-          <label>Email address</label>
-          <div className="input-group">
+        <div className="input-group">
+          <label htmlFor="signup-email">Email address</label>
+          <div className="auth-input-wrapper">
             <Mail size={18} />
             <input
+              id="signup-email"
               type="email"
               placeholder="you@example.com"
               value={email}
@@ -61,11 +60,14 @@ function Signup() {
               required
             />
           </div>
+        </div>
 
-          <label>Password</label>
-          <div className="input-group">
+        <div className="input-group">
+          <label htmlFor="signup-password">Password</label>
+          <div className="auth-input-wrapper">
             <Lock size={18} />
             <input
+              id="signup-password"
               type="password"
               placeholder="Create a password"
               value={password}
@@ -74,11 +76,16 @@ function Signup() {
               required
             />
           </div>
+        </div>
 
-          <label>Confirm password</label>
-          <div className="input-group">
+        <div className="input-group">
+          <label htmlFor="signup-confirm-password">
+            Confirm password
+          </label>
+          <div className="auth-input-wrapper">
             <Lock size={18} />
             <input
+              id="signup-confirm-password"
               type="password"
               placeholder="Confirm your password"
               value={confirmPassword}
@@ -87,21 +94,17 @@ function Signup() {
               required
             />
           </div>
+        </div>
 
-          <button type="submit" className="auth-button">
-            Create Account
-          </button>
-        </form>
+        <button type="submit" className="auth-button">
+          Create account <ArrowRight size={18} />
+        </button>
+      </form>
 
-        <p className="auth-footer">
-          Already have an account? <Link to="/login">Sign in</Link>
-        </p>
+      <div className="auth-footer">
+        Already have an account? <Link to="/login">Log in</Link>
       </div>
-
-      <p className="auth-caption">
-        Your AI agent observability journey starts here.
-      </p>
-    </div>
+    </AuthLayout>
   );
 }
 

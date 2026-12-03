@@ -1,15 +1,10 @@
 
 import { NavLink } from 'react-router-dom';
 import {
-  Activity,
   LayoutDashboard,
   ListTree,
   BarChart3,
   Bug,
-  Settings,
-  GitBranch,
-  Settings2,
-  Settings2Icon,
 } from 'lucide-react';
 
 const menuItems = [
@@ -23,7 +18,12 @@ function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <Activity size={25} />
+         <img
+              src="/agent_black_box_logo.svg"
+              alt="Agent Black Box logo"
+              width="27"
+              height="27"
+            />
         <span>Agent Black Box</span>
       </div>
 
@@ -47,13 +47,6 @@ function Sidebar() {
           );
         })}
       </nav>
-
-      <div className="sidebar-bottom">
-        <NavLink to="/settings" className="sidebar-link">
-          <Settings size={19} />
-          <span>Settings</span>
-        </NavLink>
-      </div>
     </aside>
   );
 }

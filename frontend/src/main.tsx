@@ -5,11 +5,14 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
 import '@xyflow/react/dist/style.css';
+import { WorkspaceProvider } from './context/WorkspaceContext';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <WorkspaceProvider>
+        <App />
+      </WorkspaceProvider>
     </BrowserRouter>
   </React.StrictMode>
 );
