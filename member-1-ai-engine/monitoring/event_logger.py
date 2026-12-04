@@ -10,7 +10,7 @@ def create_event(
     output_data,
     status,
     error=None,
-    attempt=None
+    attempt=1
 ):
 
     event = {
