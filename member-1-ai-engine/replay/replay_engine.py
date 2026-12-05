@@ -1,6 +1,8 @@
 
 from datetime import datetime
 
+from monitoring.backend_client import fetch_execution_events
+
 
 def validate_events(events):
 
@@ -95,3 +97,22 @@ def replay_execution(events, execution_id):
         "total_events": len(replayed_events),
         "replayed_events": replayed_events
     }
+
+
+# NEW: Fetch real events from PostgreSQL and replay them
+def replay_from_backend(execution_id):
+
+    print("\nFetching execution events from backend...")
+
+    try:
+        events = fetch_execution_events(execution_id)
+
+        return replay_execution(events, execution_id)
+
+    except Exception as error:
+
+        return {
+            "success": False,
+            "message": f"Backend event retrieval failed: {str(error)}",
+            "replayed_events": []
+        }

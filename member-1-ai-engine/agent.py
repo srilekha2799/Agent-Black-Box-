@@ -10,6 +10,7 @@ from google import genai
 from google.genai import types
 
 from monitoring.event_logger import create_event
+from monitoring.backend_client import send_event_to_backend
 from monitoring.execution_context import current_execution_id
 from tools.tool_registry import get_available_tools
 from debugging.retry_handler import execute_with_retry
@@ -46,7 +47,6 @@ def generate_ai_response(user_task, execution_id):
         def log_attempt(attempt, result):
 
             success = result.get("success", False)
-
             response = result.get("response")
 
             event = create_event(
@@ -65,6 +65,14 @@ def generate_ai_response(user_task, execution_id):
             print("\n[GEMINI API EVENT]")
             print(json.dumps(event, indent=4))
 
+            try:
+                backend_result = send_event_to_backend(event)
+
+                print("\n[BACKEND EVENT]")
+                print(backend_result)
+
+            except Exception as error:
+                print("\nFailed to send event to backend:", error)
 
         def send_gemini_request():
 
@@ -86,7 +94,6 @@ def generate_ai_response(user_task, execution_id):
                 "success": True,
                 "response": response
             }
-
 
         result = execute_with_retry(
             send_gemini_request,
