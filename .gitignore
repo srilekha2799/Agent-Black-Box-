@@ -1,0 +1,27 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+env/
+backend-member-2/.venv/
+
+# Environment variables and secrets
+.env
+.env.*
+backend-member-2/.env
+!.env.example
+
+# IDE settings
+.vscode/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS files
+.DS_Store
+Thumbs.db
