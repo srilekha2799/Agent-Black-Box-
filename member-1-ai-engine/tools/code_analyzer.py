@@ -7,6 +7,7 @@ from pathlib import Path
 
 from monitoring.event_logger import create_event
 from monitoring.execution_context import current_execution_id
+from monitoring.backend_client import send_event_to_backend
 from debugging.debugging_assistant import debug_execution
 
 
@@ -31,7 +32,9 @@ def code_analyzer(file_path: str) -> dict:
             full_path = (project_dir / given_path).resolve()
 
         if not full_path.is_relative_to(code_dir):
-            raise ValueError("Access outside the approved code directory is not allowed")
+            raise ValueError(
+                "Access outside the approved code directory is not allowed"
+            )
 
         if not full_path.is_file():
             raise FileNotFoundError("Python file not found")
@@ -144,7 +147,9 @@ def code_analyzer(file_path: str) -> dict:
                         "line_count": function_length,
                         "start_line": node.lineno,
                         "end_line": node.end_lineno,
-                        "suggestion": "Consider breaking this function into smaller functions"
+                        "suggestion": (
+                            "Consider breaking this function into smaller functions"
+                        )
                     })
 
             elif isinstance(node, ast.ClassDef):
@@ -180,7 +185,10 @@ def code_analyzer(file_path: str) -> dict:
             defined_names = set(function_names)
             defined_names.update(class_names)
 
-            imported_name_set = {name for name, line in imported_names}
+            imported_name_set = {
+                name for name, line in imported_names
+            }
+
             builtin_names = set(dir(builtins))
 
             for call in function_calls:
@@ -239,7 +247,8 @@ def code_analyzer(file_path: str) -> dict:
         for item in long_functions:
 
             quality_issues.append(
-                f"Long function: {item['function_name']} ({item['line_count']} lines)"
+                f"Long function: {item['function_name']} "
+                f"({item['line_count']} lines)"
             )
 
             quality_suggestions.append(
@@ -327,6 +336,20 @@ def code_analyzer(file_path: str) -> dict:
         print("\n[EXECUTION EVENT]")
         print(json.dumps(event, indent=4))
 
+        # Send Code Analyzer event to backend
+        try:
+            backend_result = send_event_to_backend(event)
+
+            print("\n[BACKEND EVENT]")
+            print(backend_result)
+
+        except Exception as error:
+            print(
+                "\nFailed to send Code Analyzer event to backend:",
+                error
+            )
+
+        # Generate debugging report if the tool fails
         if event["status"] == "failed":
 
             debugging_report = debug_execution(event)
