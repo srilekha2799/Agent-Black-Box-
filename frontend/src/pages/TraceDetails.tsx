@@ -1,4 +1,6 @@
 
+import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -14,103 +16,223 @@ import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
 import StatusBadge from '../components/StatusBadge';
 
-const traceData: Record<string, any> = {
-  tr_001: {
-    name: 'Research Assistant',
-    model: 'Gemini Flash',
-    status: 'Success',
-    duration: '2.4s',
-    tokens: 1250,
-    inputTokens: 850,
-    outputTokens: 400,
-    cost: '$0.002',
-    prompt: 'Research the latest AI engineering trends.',
-    response: 'AI engineering is evolving rapidly...',
-    tools: ['Web Search', 'Summarizer'],
-    error: null,
-  },
+const API_BASE_URL = 'http://127.0.0.1:8000';
 
-  tr_002: {
-    name: 'Web Search Agent',
-    model: 'Gemini Flash',
-    status: 'Failed',
-    duration: '5.1s',
-    tokens: 2100,
-    inputTokens: 1400,
-    outputTokens: 700,
-    cost: '$0.004',
-    prompt: 'Find recent research papers about AI agents.',
-    response: '',
-    tools: ['Web Search'],
-    error: 'Tool execution failed: Request timed out.',
-  },
-
-  tr_003: {
-    name: 'Document Analyzer',
-    model: 'Gemini Pro',
-    status: 'Success',
-    duration: '3.8s',
-    tokens: 3400,
-    inputTokens: 2200,
-    outputTokens: 1200,
-    cost: '$0.012',
-    prompt: 'Summarize the uploaded document.',
-    response: 'The document discusses...',
-    tools: ['Document Loader'],
-    error: null,
-  },
-
-  tr_004: {
-    name: 'Research Assistant',
-    model: 'Gemini Flash',
-    status: 'Running',
-    duration: '1.2s',
-    tokens: 650,
-    inputTokens: 500,
-    outputTokens: 150,
-    cost: '$0.001',
-    prompt: 'Analyze the latest AI developments.',
-    response: 'Processing...',
-    tools: ['Web Search'],
-    error: null,
-  },
-
-  tr_005: {
-    name: 'Code Assistant',
-    model: 'Gemini Pro',
-    status: 'Success',
-    duration: '4.6s',
-    tokens: 2800,
-    inputTokens: 1800,
-    outputTokens: 1000,
-    cost: '$0.010',
-    prompt: 'Explain this Python code.',
-    response: 'The code performs...',
-    tools: ['Code Analyzer'],
-    error: null,
-  },
+type Execution = {
+  execution_id: string;
+  agent: string;
+  status: string;
+  started_at: string;
+  completed_at: string | null;
+  total_events?: number;
 };
 
+type ExecutionEvent = {
+  id: number;
+  execution_id: string;
+  agent?: string;
+  tool?: string | null;
+  timestamp?: string;
+  input?: string | null;
+  output?: string | null;
+  status?: string;
+  error?: string | null;
+  attempt?: number;
+};
+
+function formatDuration(
+  startedAt: string,
+  completedAt: string | null
+) {
+  if (!completedAt) return 'Running';
+
+  const start = new Date(startedAt).getTime();
+  const end = new Date(completedAt).getTime();
+
+  if (Number.isNaN(start) || Number.isNaN(end)) {
+    return '—';
+  }
+
+  const seconds = Math.max(0, (end - start) / 1000);
+
+  return seconds < 60
+    ? `${seconds.toFixed(1)}s`
+    : `${(seconds / 60).toFixed(1)} min`;
+}
+
+function formatDate(dateString?: string | null) {
+  if (!dateString) return 'Not available';
+
+  const date = new Date(dateString);
+
+  if (Number.isNaN(date.getTime())) {
+    return 'Not available';
+  }
+
+  return date.toLocaleString();
+}
+
+function getExecutionStatus(status: string) {
+  const normalizedStatus = status.toLowerCase();
+
+  if (
+    normalizedStatus === 'completed' ||
+    normalizedStatus === 'success'
+  ) {
+    return 'Success';
+  }
+
+  if (
+    normalizedStatus === 'failed' ||
+    normalizedStatus === 'error'
+  ) {
+    return 'Failed';
+  }
+
+  return 'Running';
+}
+
 function TraceDetails() {
-  const { traceId } = useParams();
-  const trace = traceData[traceId || ''];
+  const { traceId } = useParams<{ traceId: string }>();
 
-  if (!trace) {
-    return (
-      <div className="app-layout">
-        <Sidebar />
+  const [execution, setExecution] = useState<Execution | null>(null);
+  const [events, setEvents] = useState<ExecutionEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-        <main className="main-content">
-          <Navbar />
+  useEffect(() => {
+    if (!traceId) {
+      setError('No trace ID was provided.');
+      setLoading(false);
+      return;
+    }
 
-          <div className="dashboard-content">
-            <h1>Trace not found</h1>
-            <Link to="/traces">Back to executions</Link>
-          </div>
-        </main>
-      </div>
+    const controller = new AbortController();
+
+    const fetchTrace = async () => {
+      try {
+        setLoading(true);
+        setError('');
+
+        const encodedTraceId = encodeURIComponent(traceId);
+
+        const executionResponse = await fetch(
+          `${API_BASE_URL}/api/executions/${encodedTraceId}`,
+          { signal: controller.signal }
+        );
+
+        if (!executionResponse.ok) {
+          if (executionResponse.status === 404) {
+            throw new Error(
+              'Execution not found in the backend.'
+            );
+          }
+
+          throw new Error(
+            `Failed to load execution (${executionResponse.status}).`
+          );
+        }
+
+        const executionData: Execution =
+          await executionResponse.json();
+
+        setExecution(executionData);
+
+        const eventsResponse = await fetch(
+          `${API_BASE_URL}/api/executions/${encodedTraceId}/events`,
+          { signal: controller.signal }
+        );
+
+        if (!eventsResponse.ok) {
+          throw new Error(
+            `Failed to load execution events (${eventsResponse.status}).`
+          );
+        }
+
+        const eventsData: ExecutionEvent[] =
+          await eventsResponse.json();
+
+        setEvents(
+          Array.isArray(eventsData) ? eventsData : []
+        );
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Something went wrong.'
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchTrace();
+
+    return () => {
+      controller.abort();
+    };
+  }, [traceId]);
+
+  const pageLayout = (content: ReactNode) => (
+    <div className="app-layout">
+      <Sidebar />
+
+      <main className="main-content">
+        <Navbar />
+
+        <section className="dashboard-content">
+          {content}
+        </section>
+      </main>
+    </div>
+  );
+
+  if (loading) {
+    return pageLayout(
+      <p>Loading trace details...</p>
     );
   }
+
+  if (error || !execution) {
+    return pageLayout(
+      <>
+        <h1>Trace not found</h1>
+        <p>
+          {error ||
+            'The requested execution could not be found.'}
+        </p>
+
+        <Link to="/traces" className="back-link">
+          <ArrowLeft size={18} />
+          Back to executions
+        </Link>
+      </>
+    );
+  }
+
+  const status = getExecutionStatus(execution.status);
+
+  const duration = formatDuration(
+    execution.started_at,
+    execution.completed_at
+  );
+
+  const failedEvent = events.find(
+    (event) =>
+      event.error ||
+      event.status?.toLowerCase() === 'failed'
+  );
+
+  const graphPath =
+    `/execution-graph/${encodeURIComponent(
+      execution.execution_id
+    )}`;
 
   return (
     <div className="app-layout">
@@ -127,15 +249,17 @@ function TraceDetails() {
 
           <div className="page-heading trace-detail-heading">
             <div>
-              <h1>{trace.name}</h1>
-              <p>Trace ID: {traceId}</p>
+              <h1>{execution.agent}</h1>
+              <p>
+                Trace ID: {execution.execution_id}
+              </p>
             </div>
 
             <div className="trace-heading-actions">
-              <StatusBadge status={trace.status} />
+              <StatusBadge status={status} />
 
               <Link
-                to={`/execution-graph/${traceId}`}
+                to={graphPath}
                 className="view-graph-button"
               >
                 <GitBranch size={17} />
@@ -148,19 +272,19 @@ function TraceDetails() {
             <div className="detail-stat">
               <Clock />
               <span>Duration</span>
-              <strong>{trace.duration}</strong>
+              <strong>{duration}</strong>
             </div>
 
             <div className="detail-stat">
               <Zap />
               <span>Total Tokens</span>
-              <strong>{trace.tokens.toLocaleString()}</strong>
+              <strong>—</strong>
             </div>
 
             <div className="detail-stat">
               <Coins />
               <span>Estimated Cost</span>
-              <strong>{trace.cost}</strong>
+              <strong>—</strong>
             </div>
           </div>
 
@@ -170,17 +294,28 @@ function TraceDetails() {
 
               <div className="detail-row">
                 <span>Model</span>
-                <strong>{trace.model}</strong>
+                <strong>Not provided by API</strong>
               </div>
 
               <div className="detail-row">
-                <span>Input Tokens</span>
-                <strong>{trace.inputTokens}</strong>
+                <span>Total Events</span>
+                <strong>
+                  {execution.total_events ?? events.length}
+                </strong>
               </div>
 
               <div className="detail-row">
-                <span>Output Tokens</span>
-                <strong>{trace.outputTokens}</strong>
+                <span>Started At</span>
+                <strong>
+                  {formatDate(execution.started_at)}
+                </strong>
+              </div>
+
+              <div className="detail-row">
+                <span>Completed At</span>
+                <strong>
+                  {formatDate(execution.completed_at)}
+                </strong>
               </div>
             </div>
 
@@ -189,58 +324,113 @@ function TraceDetails() {
 
               <div className="timeline-item">
                 <CheckCircle2 />
+
                 <div>
                   <strong>Agent Started</strong>
-                  <p>Execution initialized</p>
+                  <p>
+                    {formatDate(execution.started_at)}
+                  </p>
                 </div>
               </div>
 
-              <div className="timeline-item">
-                <CheckCircle2 />
-                <div>
-                  <strong>LLM Call</strong>
-                  <p>{trace.model}</p>
-                </div>
-              </div>
+              {events.map((event) => {
+                const eventFailed =
+                  Boolean(event.error) ||
+                  event.status?.toLowerCase() === 'failed';
+
+                return (
+                  <div
+                    className="timeline-item"
+                    key={event.id}
+                  >
+                    {eventFailed
+                      ? <CircleAlert />
+                      : <CheckCircle2 />}
+
+                    <div>
+                      <strong>
+                        {event.tool || 'Agent Event'}
+                      </strong>
+
+                      <p>
+                        {event.error ||
+                          event.status ||
+                          'Event recorded'}
+                      </p>
+
+                      {event.timestamp && (
+                        <p>
+                          {formatDate(event.timestamp)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
 
               <div className="timeline-item">
-                {trace.error ? <CircleAlert /> : <CheckCircle2 />}
+                {status === 'Failed'
+                  ? <CircleAlert />
+                  : <CheckCircle2 />}
+
                 <div>
                   <strong>
-                    {trace.error
+                    {status === 'Failed'
                       ? 'Execution Failed'
-                      : 'Execution Completed'}
+                      : status === 'Running'
+                        ? 'Execution Running'
+                        : 'Execution Completed'}
                   </strong>
-                  <p>{trace.error || trace.duration}</p>
+
+                  <p>
+                    {failedEvent?.error || duration}
+                  </p>
+
+                  {execution.completed_at && (
+                    <p>
+                      {formatDate(execution.completed_at)}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="detail-panel detail-full">
-            <h2>Prompt</h2>
-            <pre>{trace.prompt}</pre>
-          </div>
+          {events.map((event) => (
+            <div
+              className="detail-panel detail-full"
+              key={`event-${event.id}`}
+            >
+              <h2>
+                {event.tool || 'Event Details'}
+              </h2>
 
-          <div className="detail-panel detail-full">
-            <h2>Model Response</h2>
-            <pre>{trace.response || 'No response available.'}</pre>
-          </div>
+              <h3>Input</h3>
+              <pre>
+                {event.input || 'No input recorded.'}
+              </pre>
 
-          <div className="detail-panel detail-full">
-            <h2>Tool Calls</h2>
+              <h3>Output</h3>
+              <pre>
+                {event.output || 'No output recorded.'}
+              </pre>
 
-            {trace.tools.map((tool: string) => (
-              <div key={tool} className="tool-item">
-                {tool}
-              </div>
-            ))}
-          </div>
+              {event.error && (
+                <>
+                  <h3>Error</h3>
+                  <pre>{event.error}</pre>
+                </>
+              )}
+            </div>
+          ))}
 
-          {trace.error && (
-            <div className="error-panel">
-              <h2>Execution Error</h2>
-              <p>{trace.error}</p>
+          {events.length === 0 && (
+            <div className="detail-panel detail-full">
+              <h2>Execution Events</h2>
+              <p>
+                No events have been recorded for this
+                execution yet.
+              </p>
             </div>
           )}
         </section>
