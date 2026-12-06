@@ -1,4 +1,6 @@
 
+import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ReactFlow,
   Background,
@@ -14,274 +16,232 @@ import { ArrowLeft } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
 
+const API_BASE_URL = 'http://127.0.0.1:8000';
+
 type TraceStatus = 'Success' | 'Failed' | 'Running';
+
+interface Execution {
+  execution_id: string;
+  agent: string;
+  status: string;
+  started_at: string;
+  completed_at: string | null;
+}
+
+interface ExecutionEvent {
+  id: number;
+  execution_id: string;
+  agent?: string;
+  tool?: string | null;
+  timestamp?: string;
+  input?: string | null;
+  output?: string | null;
+  status?: string;
+  error?: string | null;
+  attempt?: number;
+}
 
 interface GraphStep {
   id: string;
   title: string;
   description: string;
   status: TraceStatus;
-  duration: string;
-  tokens?: number;
+  time?: string;
 }
 
-interface GraphTrace {
-  agentName: string;
-  status: TraceStatus;
-  steps: GraphStep[];
+function mapStatus(status?: string, error?: string | null): TraceStatus {
+  if (error || status?.toLowerCase() === 'failed') {
+    return 'Failed';
+  }
+
+  if (status?.toLowerCase() === 'running') {
+    return 'Running';
+  }
+
+  return 'Success';
 }
 
-const graphTraceData: Record<string, GraphTrace> = {
-  tr_001: {
-    agentName: 'Research Assistant',
-    status: 'Success',
-    steps: [
-      {
-        id: '1',
-        title: 'Agent Started',
-        description: 'Research Assistant',
-        status: 'Success',
-        duration: '0.1s',
-      },
-      {
-        id: '2',
-        title: 'LLM Call',
-        description: 'Gemini Flash',
-        status: 'Success',
-        duration: '0.8s',
-        tokens: 1250,
-      },
-      {
-        id: '3',
-        title: 'Web Search',
-        description: 'Search completed',
-        status: 'Success',
-        duration: '1.0s',
-      },
-      {
-        id: '4',
-        title: 'Final Response',
-        description: 'Agent completed',
-        status: 'Success',
-        duration: '2.4s',
-      },
-    ],
-  },
-
-  tr_002: {
-    agentName: 'Web Search Agent',
-    status: 'Failed',
-    steps: [
-      {
-        id: '1',
-        title: 'Agent Started',
-        description: 'Web Search Agent',
-        status: 'Success',
-        duration: '0.1s',
-      },
-      {
-        id: '2',
-        title: 'LLM Call',
-        description: 'Gemini Flash',
-        status: 'Success',
-        duration: '1.2s',
-        tokens: 2100,
-      },
-      {
-        id: '3',
-        title: 'Web Search Failed',
-        description: 'Request timed out',
-        status: 'Failed',
-        duration: '3.8s',
-      },
-    ],
-  },
-
-  tr_003: {
-    agentName: 'Document Analyzer',
-    status: 'Success',
-    steps: [
-      {
-        id: '1',
-        title: 'Agent Started',
-        description: 'Document Analyzer',
-        status: 'Success',
-        duration: '0.1s',
-      },
-      {
-        id: '2',
-        title: 'Document Loader',
-        description: 'Document loaded',
-        status: 'Success',
-        duration: '0.7s',
-      },
-      {
-        id: '3',
-        title: 'LLM Call',
-        description: 'Gemini Pro',
-        status: 'Success',
-        duration: '2.2s',
-        tokens: 3400,
-      },
-      {
-        id: '4',
-        title: 'Final Response',
-        description: 'Summary generated',
-        status: 'Success',
-        duration: '3.8s',
-      },
-    ],
-  },
-
-  tr_004: {
-    agentName: 'Research Assistant',
-    status: 'Running',
-    steps: [
-      {
-        id: '1',
-        title: 'Agent Started',
-        description: 'Research Assistant',
-        status: 'Success',
-        duration: '0.1s',
-      },
-      {
-        id: '2',
-        title: 'LLM Call',
-        description: 'Gemini Flash',
-        status: 'Success',
-        duration: '1.1s',
-        tokens: 650,
-      },
-      {
-        id: '3',
-        title: 'Web Search',
-        description: 'Currently running',
-        status: 'Running',
-        duration: 'In progress',
-      },
-    ],
-  },
-
-  tr_005: {
-    agentName: 'Code Assistant',
-    status: 'Success',
-    steps: [
-      {
-        id: '1',
-        title: 'Agent Started',
-        description: 'Code Assistant',
-        status: 'Success',
-        duration: '0.1s',
-      },
-      {
-        id: '2',
-        title: 'LLM Call',
-        description: 'Gemini Pro',
-        status: 'Success',
-        duration: '2.0s',
-        tokens: 2800,
-      },
-      {
-        id: '3',
-        title: 'Code Analyzer',
-        description: 'Code analysis completed',
-        status: 'Success',
-        duration: '1.2s',
-      },
-      {
-        id: '4',
-        title: 'Final Response',
-        description: 'Explanation generated',
-        status: 'Success',
-        duration: '4.6s',
-      },
-    ],
-  },
-};
+function statusColor(status: TraceStatus) {
+  if (status === 'Failed') return '#ef4444';
+  if (status === 'Running') return '#f59e0b';
+  return '#8b5cf6';
+}
 
 function ExecutionGraph() {
-  const { traceId } = useParams();
+  const { traceId } = useParams<{ traceId: string }>();
 
-  const trace = graphTraceData[traceId || ''];
+  const [execution, setExecution] = useState<Execution | null>(null);
+  const [events, setEvents] = useState<ExecutionEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  if (!trace) {
-    return (
-      <div className="app-layout">
-        <Sidebar />
+  useEffect(() => {
+    if (!traceId) {
+      setError('No trace ID was provided.');
+      setLoading(false);
+      return;
+    }
 
-        <main className="main-content">
-          <Navbar />
+    const fetchGraphData = async () => {
+      try {
+        setLoading(true);
+        setError('');
 
-          <div className="graph-page">
-            <h1>Trace not found</h1>
-            <p>No execution graph exists for this trace.</p>
+        const executionResponse = await fetch(
+          `${API_BASE_URL}/api/executions/${encodeURIComponent(traceId)}`
+        );
 
-            <Link to="/traces" className="back-link">
-              <ArrowLeft size={18} />
-              Back to executions
-            </Link>
-          </div>
-        </main>
-      </div>
+        if (!executionResponse.ok) {
+          throw new Error(
+            executionResponse.status === 404
+              ? 'Execution was not found in the backend.'
+              : `Failed to load execution (${executionResponse.status}).`
+          );
+        }
+
+        const executionData: Execution =
+          await executionResponse.json();
+
+        setExecution(executionData);
+
+        const eventsResponse = await fetch(
+          `${API_BASE_URL}/api/executions/${encodeURIComponent(traceId)}/events`
+        );
+
+        if (!eventsResponse.ok) {
+          throw new Error(
+            `Failed to load execution events (${eventsResponse.status}).`
+          );
+        }
+
+        const eventsData: ExecutionEvent[] =
+          await eventsResponse.json();
+
+        setEvents(Array.isArray(eventsData) ? eventsData : []);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load execution graph.'
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchGraphData();
+  }, [traceId]);
+
+  const pageLayout = (content: ReactNode) => (
+    <div className="app-layout">
+      <Sidebar />
+
+      <main className="main-content">
+        <Navbar />
+        <div className="graph-page">{content}</div>
+      </main>
+    </div>
+  );
+
+  if (loading) {
+    return pageLayout(<p>Loading execution graph...</p>);
+  }
+
+  if (error || !execution) {
+    return pageLayout(
+      <>
+        <h1>Trace not found</h1>
+        <p>{error || 'No execution graph exists for this trace.'}</p>
+
+        <Link to="/traces" className="back-link">
+          <ArrowLeft size={18} />
+          Back to executions
+        </Link>
+      </>
     );
   }
 
-  const nodes: Node[] = trace.steps.map((step, index) => {
-    const borderColor =
-      step.status === 'Failed'
-        ? '#ef4444'
-        : step.status === 'Running'
-          ? '#f59e0b'
-          : '#8b5cf6';
+  const executionStatus = mapStatus(execution.status);
 
-    return {
-      id: step.id,
-      position: {
-        x: index * 270 + 50,
-        y: 150,
-      },
-      data: {
-        label: (
-          <div>
-            <strong>{step.title}</strong>
-            <p>{step.description}</p>
-            <small>Status: {step.status}</small>
-            <br />
-            <small>Duration: {step.duration}</small>
-            {step.tokens !== undefined && (
-              <>
-                <br />
-                <small>Tokens: {step.tokens}</small>
-              </>
-            )}
-          </div>
-        ),
-      },
-      style: {
-        background: '#211d3d',
-        color: '#ffffff',
-        border: `1px solid ${borderColor}`,
-        borderRadius: '12px',
-        padding: '15px',
-        width: 200,
-      },
-    };
-  });
+  const steps: GraphStep[] = [
+    {
+      id: 'start',
+      title: 'Agent Started',
+      description: execution.agent,
+      status: 'Success',
+      time: new Date(execution.started_at).toLocaleTimeString(),
+    },
+    ...events.map((event) => ({
+      id: `event-${event.id}`,
+      title: event.tool || 'Agent Event',
+      description:
+        event.error ||
+        event.output ||
+        event.status ||
+        'Event recorded',
+      status: mapStatus(event.status, event.error),
+      time: event.timestamp
+        ? new Date(event.timestamp).toLocaleTimeString()
+        : undefined,
+    })),
+    {
+      id: 'end',
+      title:
+        executionStatus === 'Failed'
+          ? 'Execution Failed'
+          : executionStatus === 'Running'
+            ? 'Execution Running'
+            : 'Execution Completed',
+      description: execution.status,
+      status: executionStatus,
+      time: execution.completed_at
+        ? new Date(execution.completed_at).toLocaleTimeString()
+        : undefined,
+    },
+  ];
 
-  const edges: Edge[] = trace.steps.slice(0, -1).map((step, index) => ({
-    id: `e-${step.id}-${trace.steps[index + 1].id}`,
+  const nodes: Node[] = steps.map((step, index) => ({
+    id: step.id,
+    position: {
+      x: 80 + index * 270,
+      y: 150,
+    },
+    data: {
+      label: (
+        <div>
+          <strong>{step.title}</strong>
+          <p>{step.description}</p>
+          <small>Status: {step.status}</small>
+          {step.time && (
+            <>
+              <br />
+              <small>Time: {step.time}</small>
+            </>
+          )}
+        </div>
+      ),
+    },
+    style: {
+      background: '#211d3d',
+      color: '#ffffff',
+      border: `1px solid ${statusColor(step.status)}`,
+      borderRadius: '12px',
+      padding: '15px',
+      width: 210,
+    },
+  }));
+
+  const edges: Edge[] = steps.slice(0, -1).map((step, index) => ({
+    id: `edge-${step.id}-${steps[index + 1].id}`,
     source: step.id,
-    target: trace.steps[index + 1].id,
-    animated: trace.steps[index + 1].status === 'Running',
+    target: steps[index + 1].id,
+    animated: steps[index + 1].status === 'Running',
     label:
-      trace.steps[index + 1].status === 'Failed'
+      steps[index + 1].status === 'Failed'
         ? 'Failed'
         : 'Next step',
     style: {
-      stroke:
-        trace.steps[index + 1].status === 'Failed'
-          ? '#ef4444'
-          : '#8b5cf6',
+      stroke: statusColor(steps[index + 1].status),
     },
   }));
 
@@ -294,7 +254,7 @@ function ExecutionGraph() {
 
         <div className="graph-page">
           <Link
-            to={`/traces/${traceId}`}
+            to={`/traces/${encodeURIComponent(execution.execution_id)}`}
             className="back-link"
           >
             <ArrowLeft size={18} />
@@ -304,13 +264,18 @@ function ExecutionGraph() {
           <div className="graph-header">
             <div>
               <h1>Execution Graph</h1>
-              <p>{trace.agentName}</p>
+              <p>{execution.agent}</p>
             </div>
 
             <span className="graph-trace-id">
-              Trace: {traceId}
+              Trace: {execution.execution_id}
             </span>
           </div>
+
+          <p>
+            Showing {events.length} recorded event
+            {events.length === 1 ? '' : 's'}.
+          </p>
 
           <div className="graph-container">
             <ReactFlow

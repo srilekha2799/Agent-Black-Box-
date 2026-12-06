@@ -1,5 +1,6 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -12,11 +13,20 @@ import {
 import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
 import StatCard from '../components/StatCard';
+import { Link } from 'react-router-dom';
 
 type Project = {
   id: number;
   name: string;
   description: string;
+};
+
+type Execution = {
+  execution_id: string;
+  agent: string;
+  status: string;
+  started_at: string;
+  completed_at: string | null;
 };
 
 function Dashboard() {
@@ -25,7 +35,49 @@ function Dashboard() {
   const [projectDescription, setProjectDescription] = useState('');
   const [projects, setProjects] = useState<Project[]>([]);
 
-  const handleCreateProject = (e: React.FormEvent<HTMLFormElement>) => {
+  const [executions, setExecutions] = useState<Execution[]>([]);
+  const [loadingExecutions, setLoadingExecutions] = useState(true);
+  const [executionError, setExecutionError] = useState('');
+
+  useEffect(() => {
+    const fetchExecutions = async () => {
+      try {
+        const response = await fetch(
+          'http://127.0.0.1:8000/api/executions'
+        );
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch executions');
+        }
+
+        const data: Execution[] = await response.json();
+
+        setExecutions(data);
+      } catch (error) {
+        console.error('Dashboard API error:', error);
+        setExecutionError('Unable to load executions.');
+      } finally {
+        setLoadingExecutions(false);
+      }
+    };
+
+    fetchExecutions();
+  }, []);
+
+  const totalExecutions = executions.length;
+
+  const successfulExecutions = executions.filter(
+    (execution) =>
+      execution.status.toLowerCase() === 'completed' ||
+      execution.status.toLowerCase() === 'success'
+  ).length;
+
+  const successRate =
+    totalExecutions > 0
+      ? ((successfulExecutions / totalExecutions) * 100).toFixed(1)
+      : '0.0';
+
+  const handleCreateProject = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const trimmedName = projectName.trim();
@@ -73,36 +125,62 @@ function Dashboard() {
           <div className="stats-grid">
             <StatCard
               title="Total Executions"
-              value="1,284"
-              change="+12.5% from last week"
+              value={loadingExecutions ? '...' : totalExecutions.toString()}
+              change="All recorded executions"
               icon={Activity}
             />
 
             <StatCard
               title="Success Rate"
-              value="96.8%"
-              change="+2.4% from last week"
+              value={loadingExecutions ? '...' : `${successRate}%`}
+              change={`${successfulExecutions} successful executions`}
               icon={CheckCircle2}
             />
 
             <StatCard
               title="Token Usage"
-              value="2.4M"
-              change="Tokens used this month"
+              value="—"
+              change="Not provided by API"
               icon={Zap}
             />
 
             <StatCard
               title="Estimated Cost"
-              value="$18.42"
-              change="This month's usage"
+              value="—"
+              change="Not provided by API"
               icon={Coins}
             />
           </div>
 
           <div className="recent-section">
             <h2>Recent Executions</h2>
-            <p>Your latest AI agent activity will appear here.</p>
+
+            {loadingExecutions && <p>Loading executions...</p>}
+
+            {executionError && <p>{executionError}</p>}
+
+            {!loadingExecutions &&
+              !executionError &&
+              executions.length === 0 && (
+                <p>No executions recorded yet.</p>
+              )}
+
+            {!loadingExecutions &&
+              executions.slice(0, 5).map((execution) => (
+                <div className="recent-execution" key={execution.execution_id}>
+                  <div>
+                    <Link to={`/traces/${execution.execution_id}`}>
+                      <h3>{execution.agent}</h3>
+                    </Link>
+
+                    <p>{execution.execution_id}</p>
+                  </div>
+
+                  <span>
+                    {execution.status}
+                  </span>
+                </div>
+              ))}
           </div>
 
           {/* Created Projects */}
